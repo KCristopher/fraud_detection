@@ -163,7 +163,7 @@ param_distributions = {
         }
     
 best_estimator, best_score, best_params = perform_randomized_grid_search(X_train_sel_enc, y_train, DecisionTreeClassifier(),\
-                                                                         param_distributions, scoring='average_precision', n_iter=10, cv=5, random_state=42)
+                                                                         param_distributions, scoring='average_precision', n_iter=50, cv=5, random_state=42)
     
 print("Best Estimator:", best_estimator)
 print("Best Score:", best_score)
