@@ -4,7 +4,8 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.model_selection import train_test_split
 from utils import get_sample_vals_from_each_col, get_model_predictions_plus_stats, perform_randomized_grid_search
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 
 
@@ -155,16 +156,49 @@ X_test_sel_enc = pd.concat([X_test_sel.drop(columns=['type']).reset_index(drop=T
 # tree.fit(X_train_sel_enc, y_train)
 # tree_preds = get_model_predictions_plus_stats(X_train_sel_enc, y_train, X_test_sel_enc, y_test, tree)
 
-param_distributions = {
-     'max_features': ['sqrt', 'log2'],
-     'max_depth': [d for d in range(5, 13)],
-     'min_samples_split': [ int(2.5 * l) for l in range(50, 301, 50)] + [ int(3 * l) for l in range(50, 301, 50)],
-     'min_samples_leaf': [ l for l in range(50, 301, 50)],
+# param_distributions = {
+#      'max_features': ['sqrt', 'log2'],
+#      'max_depth': [d for d in range(5, 13)],
+#      'min_samples_split': [ int(2.5 * l) for l in range(50, 301, 50)] + [ int(3 * l) for l in range(50, 301, 50)],
+#      'min_samples_leaf': [ l for l in range(50, 301, 50)],
+#         }
+    
+# best_estimator, best_score, best_params = perform_randomized_grid_search(X_train_sel_enc, y_train, DecisionTreeClassifier(),\
+#                                                                          param_distributions, scoring='average_precision', n_iter=50, cv=5, random_state=42)
+    
+# print("Best Estimator:", best_estimator)
+# print("Best Score:", best_score)
+# print("Best Parameters:", best_params)
+
+
+scaler = StandardScaler()
+X_train_sel_enc_scaled = pd.DataFrame(
+    scaler.fit_transform(X_train_sel_enc),
+    columns=X_train_sel_enc.columns,
+    index=X_train_sel_enc.index,
+)
+X_test_sel_enc_scaled = pd.DataFrame(
+    scaler.transform(X_test_sel_enc),
+    columns=X_test_sel_enc.columns,
+    index=X_test_sel_enc.index,
+)
+
+
+print('\n', X_train_sel_enc_scaled.head(), '\n')
+print('\n', X_train_sel_enc_scaled.sample(frac=0.02).describe().round(2), '\n')
+
+param_distributions_logreg = {
+      'l1_ratio': [0.0, 1.0],
+     'C': [0.001, 0.01, 0.1, 1.0, 10.0, 100.0],
+     #[0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0],
+     'fit_intercept': [True, False],
+     'class_weight': [None, 'balanced'],
+     'solver': ['liblinear']
         }
     
-best_estimator, best_score, best_params = perform_randomized_grid_search(X_train_sel_enc, y_train, DecisionTreeClassifier(),\
-                                                                         param_distributions, scoring='average_precision', n_iter=50, cv=5, random_state=42)
+best_estimator_logreg, best_score_logreg, best_params_logreg = perform_randomized_grid_search(X_train_sel_enc_scaled, y_train, LogisticRegression(),\
+                                                                         param_distributions_logreg, scoring='average_precision', n_iter=3, cv=5, random_state=42)
     
-print("Best Estimator:", best_estimator)
-print("Best Score:", best_score)
-print("Best Parameters:", best_params)
+print("Best Estimator:", best_estimator_logreg)
+print("Best Score:", best_score_logreg)
+print("Best Parameters:", best_params_logreg)
