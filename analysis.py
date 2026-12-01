@@ -184,20 +184,34 @@ X_test_sel_enc_scaled = pd.DataFrame(
 )
 
 
-print('\n', X_train_sel_enc_scaled.head(), '\n')
-print('\n', X_train_sel_enc_scaled.sample(frac=0.02).describe().round(2), '\n')
+# print('\n', X_train_sel_enc_scaled.head(), '\n')
+# print('\n', X_train_sel_enc_scaled.sample(frac=0.02).describe().round(2), '\n')
+
+
+# Create a reproducible stratified 10% subset for faster logistic-regression training.
+X_train_sel_enc_scaled_subset, _, y_train_subset, _ = train_test_split(
+  X_train_sel_enc_scaled,
+  y_train,
+  train_size=0.1,
+  stratify=y_train,
+  random_state=42,
+)
+
+
+print('\n', y_train_subset.value_counts(normalize=False), '\n')
+
+
 
 param_distributions_logreg = {
-      'l1_ratio': [0.0, 1.0],
-     'C': [0.001, 0.01, 0.1, 1.0, 10.0, 100.0],
-     #[0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0],
+      'l1_ratio': [0.0],
+     'C': np.linspace(0.1, 6, 100).tolist(),
      'fit_intercept': [True, False],
-     'class_weight': [None, 'balanced'],
-     'solver': ['liblinear']
+     'class_weight': ['balanced', None],
+     'solver': ['newton-cholesky']
         }
     
-best_estimator_logreg, best_score_logreg, best_params_logreg = perform_randomized_grid_search(X_train_sel_enc_scaled, y_train, LogisticRegression(),\
-                                                                         param_distributions_logreg, scoring='average_precision', n_iter=3, cv=5, random_state=42)
+best_estimator_logreg, best_score_logreg, best_params_logreg = perform_randomized_grid_search(X_train_sel_enc_scaled_subset, y_train_subset, LogisticRegression(),\
+                                                                         param_distributions_logreg, scoring='average_precision', n_iter=100, cv=5, random_state=42)
     
 print("Best Estimator:", best_estimator_logreg)
 print("Best Score:", best_score_logreg)
