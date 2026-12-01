@@ -7,6 +7,8 @@ from utils import get_sample_vals_from_each_col, get_model_predictions_plus_stat
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
+from xgboost import XGBClassifier
+
 
 
 df = pd.read_csv('./data/Synthetic_Financial_datasets_log.csv')
@@ -18,7 +20,8 @@ df = pd.read_csv('./data/Synthetic_Financial_datasets_log.csv')
 # print('\n', df[df.duplicated(keep=False, subset = ['nameOrig', 'step', 'type', 'amount'])].sort_values(by=['nameOrig', 'step', 'type', 'amount']), '\n')
 X = df.drop(columns=['isFraud'])
 y =  df['isFraud']
-# print('\n', "The shape of the features is: " + str(X.shape) + " and the shape of the target is: " + str(y.shape), '\n')
+print('\n', "The shape of the features is: " + str(X.shape) + " and the shape of the target is: " + str(y.shape), '\n')
+
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
 # print('\n', "The shape of the training features is: " + str(X_train.shape) + " and the shape of the training target is: " + str(y_train.shape), '\n')
 # print('\n', "The shape of the testing features is: " + str(X_test.shape) + " and the shape of the testing target is: " + str(y_test.shape), '\n')
@@ -171,48 +174,77 @@ X_test_sel_enc = pd.concat([X_test_sel.drop(columns=['type']).reset_index(drop=T
 # print("Best Parameters:", best_params)
 
 
-scaler = StandardScaler()
-X_train_sel_enc_scaled = pd.DataFrame(
-    scaler.fit_transform(X_train_sel_enc),
-    columns=X_train_sel_enc.columns,
-    index=X_train_sel_enc.index,
-)
-X_test_sel_enc_scaled = pd.DataFrame(
-    scaler.transform(X_test_sel_enc),
-    columns=X_test_sel_enc.columns,
-    index=X_test_sel_enc.index,
-)
+# scaler = StandardScaler()
+# X_train_sel_enc_scaled = pd.DataFrame(
+#     scaler.fit_transform(X_train_sel_enc),
+#     columns=X_train_sel_enc.columns,
+#     index=X_train_sel_enc.index,
+# )
+# X_test_sel_enc_scaled = pd.DataFrame(
+#     scaler.transform(X_test_sel_enc),
+#     columns=X_test_sel_enc.columns,
+#     index=X_test_sel_enc.index,
+# )
 
 
-# print('\n', X_train_sel_enc_scaled.head(), '\n')
-# print('\n', X_train_sel_enc_scaled.sample(frac=0.02).describe().round(2), '\n')
+# # print('\n', X_train_sel_enc_scaled.head(), '\n')
+# # print('\n', X_train_sel_enc_scaled.sample(frac=0.02).describe().round(2), '\n')
 
 
-# Create a reproducible stratified 10% subset for faster logistic-regression training.
-X_train_sel_enc_scaled_subset, _, y_train_subset, _ = train_test_split(
-  X_train_sel_enc_scaled,
+# # Create a reproducible stratified 10% subset for faster logistic-regression training.
+# X_train_sel_enc_scaled_subset, _, y_train_subset, _ = train_test_split(
+#   X_train_sel_enc_scaled,
+#   y_train,
+#   train_size=0.1,
+#   stratify=y_train,
+#   random_state=42,
+# )
+
+
+# print('\n', y_train_subset.value_counts(normalize=False), '\n')
+
+
+
+# param_distributions_logreg = {
+#       'l1_ratio': [0.0],
+#      'C': np.linspace(0.1, 6, 100).tolist(),
+#      'fit_intercept': [True, False],
+#      'class_weight': ['balanced', None],
+#      'solver': ['newton-cholesky']
+#         }
+    
+# best_estimator_logreg, best_score_logreg, best_params_logreg = perform_randomized_grid_search(X_train_sel_enc_scaled_subset, y_train_subset, LogisticRegression(),\
+#                                                                          param_distributions_logreg, scoring='average_precision', n_iter=100, cv=5, random_state=42)
+    
+# print("Best Estimator:", best_estimator_logreg)
+# print("Best Score:", best_score_logreg)
+# print("Best Parameters:", best_params_logreg)
+
+
+model = XGBClassifier(random_state=42, eval_metric='logloss', n_jobs=-1)
+model.fit(X_train_sel_enc, y_train)
+xgb_preds = get_model_predictions_plus_stats(X_train_sel_enc, y_train, X_test_sel_enc, y_test, model)
+
+param_distributions_xgb = {
+  'n_estimators': [200, 300, 400, 500, 600],
+  'max_depth': [2, 3, 4, 5, 6, 7],
+  'learning_rate': [0.01, 0.03, 0.05, 0.1],
+  'subsample': [0.7, 0.85, 1.0],
+  'colsample_bytree': [0.7, 0.85, 1.0],
+  'min_child_weight': [2, 5, 10, 12],
+}
+
+best_estimator, best_score, best_params = perform_randomized_grid_search(
+  X_train_sel_enc,
   y_train,
-  train_size=0.1,
-  stratify=y_train,
+  XGBClassifier(random_state=42, eval_metric='logloss', n_jobs=-1),
+  param_distributions_xgb,
+  scoring='average_precision',
+  n_iter=15,
+  cv=5,
   random_state=42,
 )
 
-
-print('\n', y_train_subset.value_counts(normalize=False), '\n')
-
-
-
-param_distributions_logreg = {
-      'l1_ratio': [0.0],
-     'C': np.linspace(0.1, 6, 100).tolist(),
-     'fit_intercept': [True, False],
-     'class_weight': ['balanced', None],
-     'solver': ['newton-cholesky']
-        }
-    
-best_estimator_logreg, best_score_logreg, best_params_logreg = perform_randomized_grid_search(X_train_sel_enc_scaled_subset, y_train_subset, LogisticRegression(),\
-                                                                         param_distributions_logreg, scoring='average_precision', n_iter=100, cv=5, random_state=42)
-    
-print("Best Estimator:", best_estimator_logreg)
-print("Best Score:", best_score_logreg)
-print("Best Parameters:", best_params_logreg)
+print("Best Estimator:", best_estimator)
+print("Best Score:", best_score)
+print("Best Parameters:", best_params)
